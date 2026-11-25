@@ -1,0 +1,46 @@
+# Experiments
+
+## Ticket 7: Error analysis (gradient boosting, val, cutoff 0.5)
+
+| # | kind | task | prob | what's wrong | why the model failed |
+|---|------|------|------|--------------|----------------------|
+| 1 | missed | Summary | 0.15 | "at a local church": flagged as new info, but the context names the church | Questionable label (implicit_true) |
+| 2 | missed | Summary | 0.3 | "Both women were injured": flagged as new info, and it's pure hallucination that doesn't exist in the context | Invented claim made of words that are in the context |
+| 3 | missed | QA | 0.38 | "This process helps maintain the body's": flagged as new info, it was not mentioned in the context even it's correct | Questionable label (implicit_true)|
+| 4 | missed | Summary | 0.43 | "July 4th,": flagged as conflict info, dates are different | Number problems: diluted |
+| 5 | missed | Data2txt | 0.49 | "8:00 AM to 2:00 PM from Tuesday to Sunday": flagged as conflicted info, they open from Wed to Sunday (8am to 2pm) | Number problems: different format |
+| 6 | missed | QA | 0.4 | "F", "180°C" : flagged as new info, the context didn't specify which unit of mesure and the answer contained both of them | Questionable label (implicit_true) |
+| 7 | missed | QA | 0.33 | "green pepper" : flagged as new info, the context didn't specify which color | Questionable label (implicit_true) |
+| 8 | missed | Summary | 0.44 | "running at just six months old", "before turning two years old" : flagged as conflicted info, the context contains different ages | Number problems: written as words |
+| 9 | missed | Summary | 0.3 | "64-year-old" : flagged as new info, the context never mentioned age of the victim | Number problems: diluted |
+| 10 | missed | QA | 0.33 | "until the asparagus is tender" : flagged as new info, the context never how should the texture be | Invented claim made of words that are in the context |
+| 11 | false alarm | Summary | 0.53 | 83, it's from "summary in 83 words", not a fact | Meta text + paraphrase |
+| 12 | false alarm | Summary | 0.51 | 'the years' | paraphrase|
+| 13 | false alarm | Summary | 0.51 | "Saudi Arabia's": was flagged because the one that ends with `'s` isn't the one figuring the context | Entity problems: different format.|
+| 14 | false alarm | QA | 0.64 | repeats steps "based on ..." and "Therefore .." | Meta text |
+| 15 | false alarm | Data2txt | 0.77 | 3 | Number problems: different forma |
+| 16 | false alarm | QA | 0.52 | % and pourcentage | Entity problems: different format + meta text |
+| 17 | false alarm | Summary | 0.53 | 97 words | meta text |
+| 18 | false alarm | Data2txt | 0.71 | working hours are written differently but the are correct | Number problems: different format |
+| 19 | false alarm | Data2txt | 0.75 | working hours are written differently but the are correct | Number problems: different format |
+| 20 | false alarm | Data2txt | 0.54 | working hours are written differently but the are correct | Number problems: different format |
+
+| Group | Count | Missed | False alarm |
+|---|---|---|---|
+| **Number problems** | **8** | 4 | 4 |
+| ↳ different format | 5 | 1 | 4 |
+| ↳ diluted | 2 | 2 | 0 |
+| ↳ written as words | 1 | 1 | 0 |
+| **Questionable label (implicit_true)** | **4** | 4 | 0 |
+| **Meta text** | **4** | 0 | 4 |
+| **Invented claim from context words** | **2** | 2 | 0 |
+| **Paraphrase** | **2** | 0 | 2 |
+| **Entity problems: different format** | **2** | 0 | 2 |
+|  |  | 10 | 12 |
+
+
+### Conclusions
+1. Number problems were the biggest group (8 of 20), mostly in Data2txt, where hours are written like 15:0 while answers say "3:00 PM".
+2. These could be fixed in the current features by converting values to one common format before comparing (times, number words like "six", %, 's).
+3. Surface features can never catch an invented claim made of words that are already in the context (e.g. "Both women were injured"). This needs a model that understands meaning.
+4. 4 of the 10 misses had questionable labels (true facts that weren't in the context), so the detector's real miss rate is probably lower than the metrics show.
