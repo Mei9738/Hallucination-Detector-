@@ -38,9 +38,20 @@
 | **Entity problems: different format** | **2** | 0 | 2 |
 |  |  | 10 | 12 |
 
+Rows with two reasons (11, 16) are counted in both groups, so the false-alarm column adds up to 12.
 
 ### Conclusions
 1. Number problems were the biggest group (8 of 20), mostly in Data2txt, where hours are written like 15:0 while answers say "3:00 PM".
 2. These could be fixed in the current features by converting values to one common format before comparing (times, number words like "six", %, 's).
 3. Surface features can never catch an invented claim made of words that are already in the context (e.g. "Both women were injured"). This needs a model that understands meaning.
 4. 4 of the 10 misses had questionable labels (true facts that weren't in the context), so the detector's real miss rate is probably lower than the metrics show.
+
+## Ticket 8: Zero-shot NLI (`cross-encoder/nli-deberta-v3-base`, val row 0)
+
+All numbers below come from one example (val row 0, true label 0 = supported), so they show how the method behaves, not how well it scores overall.
+
+### Findings
+1. With ~475-token premises the NLI model predicts neutral even for clearly supported sentences. With a single-sentence premise, the same pair scores 0.985 entailment.
+2. To avoid the model saying neutral to supported answers we tried to split it into premise sentences but then we ended with answer needing context from more than 1 context sentence (answer sentence 3 scored 0.0003; its information was split across context sentences 3 and 4).
+3. Windows of 2 sentences fixed answer sentences 1–3 (from ~0.001 to ~0.996), because each window is short enough for the model but still holds two neighbouring sentences.
+4. Answer sentence 4 still fails (0.004 with window 2, 0.02 with window 3), and because we take the min, it makes the whole answer look hallucinated. Its facts come from context sentences 0, 20 and 22, which are too far apart for any small window. A bigger window wouldn't help: it would be a long premise again, and long premises make the model say neutral (finding 1). This is a limit of the method.
