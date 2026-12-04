@@ -55,3 +55,23 @@ All numbers below come from one example (val row 0, true label 0 = supported), s
 2. To avoid the model saying neutral to supported answers we tried to split it into premise sentences but then we ended with answer needing context from more than 1 context sentence (answer sentence 3 scored 0.0003; its information was split across context sentences 3 and 4).
 3. Windows of 2 sentences fixed answer sentences 1–3 (from ~0.001 to ~0.996), because each window is short enough for the model but still holds two neighbouring sentences.
 4. Answer sentence 4 still fails (0.004 with window 2, 0.02 with window 3), and because we take the min, it makes the whole answer look hallucinated. Its facts come from context sentences 0, 20 and 22, which are too far apart for any small window. A bigger window wouldn't help: it would be a long premise again, and long premises make the model say neutral (finding 1). This is a limit of the method.
+
+### Results on a 200-row val sample (window 2)
+Random sample of 200 val rows (`random_state=42`): 78 Data2txt, 65 Summary, 57 QA.
+
+- each example took around 40s on CPU(200 row random sample, window 2) which took around 2h. Then we did run ROC-AUC which was 0.593 because the method(model + window + min rule) was not able to separate hallucinated from supported answers so we tried to check them by task_type aka(QA 0.695, Summary 0.466, Data2txt 0.478) the conclusion is we ended in the flip coin situation when it comes to Summary and Data2txt.
+- Also what made it challenging a bit is that Data2txt contexts are JSON so the sentence splitter and the model both struggle.
+- So the detector flags ~92% of answers but only 49.5% are really hallucinated, that's why our min rule is probably too harsh so next thing we will be comparing mean vs min using saved sentence scores.
+
+### Aggregation choice: min vs mean (same 200-row sample, window 2)
+So we tried to check ROC-AUC with the min vs the mean rule and what we noticed is there is an improvement when it comes to Data2txt and Summary with the mean rule, because their answers have more sentences, so there are more chances for one sentence to get a wrong low score. When it comes to QA it's preferable to use the min rule because the answers are shorter (fewer sentences).
+
+| task type | min rule | mean rule |
+|---|---|---|
+| Data2txt | 0.478 | 0.698 |
+| QA | 0.695 | 0.625 |
+| Summary | 0.466 | 0.614 |
+| overall | 0.593 | 0.654 |
+
+- DocMind only produces QA answers, so I'll go with the min rule there. But there were only 57 QA rows, so the gap (0.07) could be luck.
+- When comparing with the other models (Ticket 10), I'll use the mean rule, because it's better on all three task types together.
