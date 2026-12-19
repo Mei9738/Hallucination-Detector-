@@ -75,3 +75,32 @@ So we tried to check ROC-AUC with the min vs the mean rule and what we noticed i
 
 - DocMind only produces QA answers, so I'll go with the min rule there. But there were only 57 QA rows, so the gap (0.07) could be luck.
 - When comparing with the other models (Ticket 10), I'll use the mean rule, because it's better on all three task types together.
+
+## Ticket 9: Fine-tuning
+
+### Long inputs: simple truncation as a baseline
+After testing our data (context + answer, `microsoft/deberta-v3-small` tokenizer, train split) we found that more than half of it is more than 512 tokens (69%), so we checked each task type and we noticed that Data2txt and Summary exceed 512 tokens the most.
+
+| task type | rows over 512 tokens |
+|---|---|
+| Data2txt | 99.9% |
+| Summary | 76% |
+| QA | 29% |
+| overall | 69% |
+
+- We decided to start with simple truncation as a baseline, by keeping the whole answer and cutting the end of the context. That way we can improve only where it clearly hurts. QA is the least affected, and it's the task type DocMind uses.
+- We avoided windowed training because it might create even more noisy labels than truncation: RAGTruth labels the whole answer, so a window that doesn't contain the supporting fact would still get the label "supported".
+
+### The bar to beat: gradient boosting on the full val set
+Gradient boosting (Ticket 6) trained on train, ROC-AUC on the full val set (`notebooks/05_error_analysis.ipynb`):
+
+| task type | gradient boosting (val) |
+|---|---|
+| Data2txt | 0.700 |
+| QA | 0.778 |
+| Summary | 0.684 |
+| overall | 0.795 |
+
+The model isn't lazy. It still scores well within each task type, so it's picking up real signs of hallucination. But some hints, like answer length or lots of numbers, can tell it an answer is probably Data2txt without it checking any facts. So the overall score partly gives it credit for knowing which task has more hallucinations. The per-task score only gives credit for telling bad answers from good ones within the same task.
+
+- Bar for DocMind: 0.778 because QA is what DocMind uses.

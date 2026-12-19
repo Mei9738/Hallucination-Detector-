@@ -16,6 +16,7 @@ dependencies = [
     "spacy",
     "transformers",
     "torch",
+    "sentencepiece",
 ]
 
 [project.optional-dependencies]
