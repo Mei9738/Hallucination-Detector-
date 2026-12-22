@@ -104,3 +104,32 @@ Gradient boosting (Ticket 6) trained on train, ROC-AUC on the full val set (`not
 The model isn't lazy. It still scores well within each task type, so it's picking up real signs of hallucination. But some hints, like answer length or lots of numbers, can tell it an answer is probably Data2txt without it checking any facts. So the overall score partly gives it credit for knowing which task has more hallucinations. The per-task score only gives credit for telling bad answers from good ones within the same task.
 
 - Bar for DocMind: 0.778 because QA is what DocMind uses.
+
+### Dropped row and training settings
+While we were trying to tokenize the context + output, the truncation failed because one of the outputs is quite large (exceeds 509 tokens), so we decided to drop 1 train row since it didn't affect our val, rather than trying to truncate the longest ones, which might impact the answers. The row was odd anyway: its "summary" was almost a full copy of the article.
+
+We then created a `compute_metrics` function to compute ROC-AUC on val after each epoch, and passed it to the `Trainer`. The settings:
+
+- **Learning rate 2e-5:** we went with a small learning rate because the model already knows language, and big nudges could damage what it knows (catastrophic forgetting). It learns more slowly, but it's safer.
+- **3 epochs:** 2 won't show much, so we added a third. It's safe because we keep the epoch with the best ROC-AUC on val.
+- **Batch size 16:** a common starting point. It fits on the T4 GPU: training ran without running out of memory.
+
+### Results: DeBERTa epoch 2 on the full val set
+Fine-tuning on a Colab T4 GPU (`notebooks/07_finetune_colab.ipynb`). Training log:
+
+| epoch | train loss | val loss | ROC-AUC (val) |
+|---|---|---|---|
+| 1 | 0.566 | 0.506 | 0.827 |
+| 2 | 0.491 | 0.497 | 0.8349 |
+| 3 | 0.429 | 0.516 | 0.8355 |
+
+We chose to run 3 epochs, and at epoch 3 the train loss went down while the val loss went up, so the model started memorizing (overfitting). So we went with epoch 2, even though its ROC-AUC was slightly lower (the gap is tiny, practically a tie).
+
+| task type | gradient boosting (val) | DeBERTa epoch 2 (val) |
+|---|---|---|
+| Data2txt | 0.700 | 0.874 |
+| QA | 0.778 | 0.814 |
+| Summary | 0.684 | 0.636 |
+| overall | 0.795 | 0.835 |
+
+Then we did the per-task results vs gradient boosting: QA beats the DocMind bar, and Data2txt improved, meanwhile Summary got lower because the end of the article gets cut, so when a summary uses something from that part, the model can't see the evidence and the claim looks unsupported.
